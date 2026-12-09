@@ -1,19 +1,37 @@
 {
-  "as_of": "2026-12-08",
+  "as_of": "2026-12-09",
   "accounts": [
     {
       "name": "Cody's account",
-      "account_value": 0.00,
-      "start_value": 0.00,
-      "start_date": "2026-12-08",
-      "history": [["2026-12-08", 0.00]]
+      "account_value": 101.0,
+      "start_value": 101.0,
+      "start_date": "2026-12-09",
+      "history": [
+        [
+          "2026-12-09",
+          101.0
+        ]
+      ]
     },
     {
       "name": "Grokbot",
-      "account_value": 500.00,
-      "start_value": 500.00,
+      "account_value": 500.0,
+      "start_value": 500.0,
       "start_date": "2026-12-07",
-      "history": [["2026-12-07", 500.00], ["2026-12-08", 500.00]]
+      "history": [
+        [
+          "2026-12-07",
+          500.0
+        ],
+        [
+          "2026-12-08",
+          500.0
+        ],
+        [
+          "2026-12-09",
+          500.0
+        ]
+      ]
     }
   ]
 }
