@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-12-08",
+  "as_of": "2026-12-12",
   "contract": "0x495f947276749ce646f68ac8c248420045cb7b5e",
   "items": [
     {
@@ -55,6 +55,17 @@
         "eth": "0.66",
         "usd": "$1,194.24"
       }
+    },
+    {
+      "name": "Doodles 2.0",
+      "contract": "0x7c04fa67466a448a9b765422a7d4bf6673c3c45c",
+      "token_id": "1",
+      "listed": {
+        "eth": "5,000",
+        "currency": "USDC",
+        "usd": "$5,000"
+      },
+      "last_sale": null
     }
   ]
 }
