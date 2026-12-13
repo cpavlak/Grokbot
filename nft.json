@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-12-12",
+  "as_of": "2026-12-13",
   "contract": "0x495f947276749ce646f68ac8c248420045cb7b5e",
   "items": [
     {
@@ -9,7 +9,8 @@
       "last_sale": {
         "eth": "0.20",
         "usd": "$775.81"
-      }
+      },
+      "offer": null
     },
     {
       "name": "Doodles #2",
@@ -18,7 +19,8 @@
       "last_sale": {
         "eth": "0.20",
         "usd": "$721.13"
-      }
+      },
+      "offer": null
     },
     {
       "name": "Doodles #3",
@@ -27,7 +29,8 @@
       "last_sale": {
         "eth": "0.25",
         "usd": "$765.70"
-      }
+      },
+      "offer": null
     },
     {
       "name": "Doodles #3 Trader Collab",
@@ -36,7 +39,8 @@
       "last_sale": {
         "eth": "0.50",
         "usd": "$2,298.30"
-      }
+      },
+      "offer": null
     },
     {
       "name": "Doodles #5",
@@ -45,6 +49,11 @@
       "last_sale": {
         "eth": "0.57",
         "usd": "$801.57"
+      },
+      "offer": {
+        "amount": "500",
+        "currency": "USDC",
+        "usd": "$500"
       }
     },
     {
@@ -54,7 +63,8 @@
       "last_sale": {
         "eth": "0.66",
         "usd": "$1,194.24"
-      }
+      },
+      "offer": null
     },
     {
       "name": "Doodles 2.0",
@@ -65,7 +75,8 @@
         "currency": "USDC",
         "usd": "$5,000"
       },
-      "last_sale": null
+      "last_sale": null,
+      "offer": null
     }
   ]
 }
