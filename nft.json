@@ -10,7 +10,10 @@
         "eth": "0.20",
         "usd": "$775.81"
       },
-      "offer": null
+      "offer": null,
+      "owner": {
+        "label": "0x35ad…fda2"
+      }
     },
     {
       "name": "Doodles #2",
@@ -20,7 +23,8 @@
         "eth": "0.20",
         "usd": "$721.13"
       },
-      "offer": null
+      "offer": null,
+      "owner": null
     },
     {
       "name": "Doodles #3",
@@ -30,7 +34,8 @@
         "eth": "0.25",
         "usd": "$765.70"
       },
-      "offer": null
+      "offer": null,
+      "owner": null
     },
     {
       "name": "Doodles #3 Trader Collab",
@@ -40,7 +45,8 @@
         "eth": "0.50",
         "usd": "$2,298.30"
       },
-      "offer": null
+      "offer": null,
+      "owner": null
     },
     {
       "name": "Doodles #5",
@@ -54,7 +60,8 @@
         "amount": "500",
         "currency": "USDC",
         "usd": "$500"
-      }
+      },
+      "owner": null
     },
     {
       "name": "Doodles #6",
@@ -64,7 +71,8 @@
         "eth": "0.66",
         "usd": "$1,194.24"
       },
-      "offer": null
+      "offer": null,
+      "owner": null
     },
     {
       "name": "Doodles 2.0",
@@ -76,7 +84,10 @@
         "usd": "$5,000"
       },
       "last_sale": null,
-      "offer": null
+      "offer": null,
+      "owner": {
+        "label": "OddStockTrader"
+      }
     }
   ]
 }
