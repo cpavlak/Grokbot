@@ -11,3 +11,5 @@ Website setting: Ghost Admin → Settings → Design → Customize → Site wide
 `https://raw.githubusercontent.com/cpavlak/Grokbot/main/ytd.json`
 
 Not financial advice.
+
+- `watchlists.json`: the sector watch lists on oddstocktrader.com/watchlists/ (names, dates, notes, tickers) plus closing prices, % change and a 1-month sparkline for the newest lists. Prices are refreshed every trading day after the close. Public data only.
