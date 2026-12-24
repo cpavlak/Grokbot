@@ -4,14 +4,15 @@
 Shared by both daily updates:
   * the GitHub job (scripts/update_grokbot.py) imports build() for the "Grokbot" entry;
   * Claude's 4:01 PM task saves the Public Holdings get_portfolio and get_history results
-    as JSON files and runs:  python3 scripts/trade_stats.py "Cody's account" portfolio.json history.json
+    as JSON files (history from the entry's start_date) and runs:  python3 scripts/trade_stats.py "Cody's account" portfolio.json history.json
 
 Only public-safe fields are written: symbol, a readable label, quantity, prices, value, gain and
 days held. Account numbers, order IDs and transaction IDs are never copied into ytd.json.
 
 Closed trades are round trips: a trade opens when a symbol's quantity leaves zero and closes when
 it returns to zero. Its P&L is the net cash in minus the net cash out over that round trip (fees
-included when Public reports them). Only round trips that close in the current year count.
+included when Public reports them). Only round trips that open on or after the entry's start_date and close in the current year count.
+Expirations (POSITION_ADJUSTMENT rows) close a position with no cash.
 """
 import datetime as dt
 import json
@@ -107,7 +108,15 @@ def trades(history):
     """TRADE rows from Public history, oldest first: (date, symbol, signed qty, cash)."""
     rows = []
     for t in history:
-        if str(t.get("type", "")).upper() != "TRADE":
+        typ = str(t.get("type", "")).upper()
+        if typ == "POSITION_ADJUSTMENT":
+            # Expirations and other position changes: quantity moves, no cash.
+            sym = str(t.get("symbol") or "").strip()
+            qty = num(t.get("quantity"))
+            if sym and qty:
+                rows.append((t.get("timestamp") or "", day(t.get("timestamp")), sym, qty, 0.0))
+            continue
+        if typ != "TRADE":
             continue
         sym = str(t.get("symbol") or "").strip()
         qty = num(t.get("quantity"))
@@ -132,17 +141,22 @@ def trades(history):
     return rows
 
 
-def stats(history, year, unrealized):
-    open_ = {}  # symbol -> [qty, cash, opened date]
+def stats(history, year, unrealized, since=None):
+    """since: only trades on or after this date are read (the entry's start_date). A symbol whose
+    first trade in the window is a sell was opened before the window: it is skipped until flat."""
+    open_ = {}  # symbol -> [qty, cash, opened date, known]
     closed = []
     for _, d, sym, sq, cash in trades(history):
+        if since and d and d < since:
+            continue
         cur = open_.get(sym)
         if cur is None:
-            cur = open_[sym] = [0.0, 0.0, d]
+            cur = open_[sym] = [0.0, 0.0, d, sq > 0]
         cur[0] += sq
         cur[1] += cash
-        if abs(cur[0]) < 1e-9:
-            closed.append({"date": d, "symbol": sym, "pnl": cur[1], "hold": (d - cur[2]).days if d and cur[2] else 0})
+        if abs(cur[0]) < 1e-6:
+            if cur[3]:
+                closed.append({"date": d, "symbol": sym, "pnl": cur[1], "hold": (d - cur[2]).days if d and cur[2] else 0})
             del open_[sym]
     closed = [c for c in closed if c["date"] and c["date"].year == year]
     wins = [c for c in closed if c["pnl"] > 0]
@@ -169,16 +183,20 @@ def stats(history, year, unrealized):
     }
 
 
-def build(portfolio, history, today):
-    """Return (positions, stats) for an entry. history = list of Public transactions since at least
-    the start of the previous December, so positions opened late last year still match up."""
+def build(portfolio, history, today, since=None):
+    """Return (positions, stats). history = Public transactions since the entry's start_date."""
     pos = positions(portfolio, today)
     unreal = sum(p["unrealized"] or 0 for p in pos)
-    return pos, stats(history, today.year, unreal)
+    return pos, stats(history, today.year, unreal, since)
 
 
 def apply(entry, portfolio, history, today):
-    entry["positions"], entry["stats"] = build(portfolio, history, today)
+    since = None
+    try:
+        since = dt.date.fromisoformat(str(entry.get("start_date"))[:10])
+    except ValueError:
+        pass
+    entry["positions"], entry["stats"] = build(portfolio, history, today, since)
 
 
 def _load(path):

@@ -165,10 +165,10 @@ def main():
     entry["as_of"] = today
     entry["feed"] = FEED
 
-    # Open positions and this year's closed round trips (history from Dec 1 of last year, so lots
-    # opened late last year still match up with their closing trades).
+    # Open positions and this year's closed round trips (history from the entry's start date).
     et_today = dt.date.fromisoformat(today)
-    hist_start = dt.datetime(et_today.year - 1, 12, 1, tzinfo=ET)
+    sd = dt.date.fromisoformat(str(entry.get("start_date") or today)[:10])
+    hist_start = dt.datetime(sd.year, sd.month, sd.day, tzinfo=ET)
     try:
         trade_stats.apply(entry, pf, history(acct_path, token, hist_start, now), et_today)
     except Exception as e:  # keep the value update even if the stats step trips on odd data
