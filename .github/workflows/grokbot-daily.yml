@@ -1,0 +1,43 @@
+name: Grokbot daily value
+
+# Runs only on a schedule or by hand. No pull_request trigger, so code from forks never runs with the secrets.
+on:
+  schedule:
+    - cron: "40 21 * * 1-5"   # 2:40 PM Phoenix (UTC-7, no DST), after the 2:15 PM update of Cody's account
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ytd-json
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Read Grokbot account (read-only) and update ytd.json
+        env:
+          PUBLIC_API_SECRET: ${{ secrets.PUBLIC_API_SECRET }}
+          PUBLIC_ACCOUNT_ID: ${{ secrets.PUBLIC_ACCOUNT_ID }}
+        run: python3 scripts/update_grokbot.py
+      - name: Commit and push
+        run: |
+          if git diff --quiet ytd.json; then echo "No change"; exit 0; fi
+          git config user.name "grokbot-updater"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ytd.json
+          git commit -m "Update Grokbot value for $(TZ=America/Phoenix date +%F)"
+          for i in 1 2 3; do
+            git pull --rebase -q origin main && git push -q origin HEAD:main && exit 0
+            sleep 10
+          done
+          echo "::error::Could not push ytd.json"; exit 1
