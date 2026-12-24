@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-12-23",
+  "as_of": "2026-12-24",
   "contract": "0x495f947276749ce646f68ac8c248420045cb7b5e",
   "items": [
     {
@@ -59,7 +59,7 @@
       "offer": {
         "amount": "500",
         "currency": "USDC",
-        "usd": "$499.74"
+        "usd": "$499.82"
       },
       "owner": null
     },
@@ -81,7 +81,7 @@
       "listed": {
         "eth": "5,000",
         "currency": "USDC",
-        "usd": "$4,997.41"
+        "usd": "$4,998.20"
       },
       "last_sale": null,
       "offer": null,
