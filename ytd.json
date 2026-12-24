@@ -120,10 +120,27 @@
         [
           "2026-12-23",
           2500.0
+        ],
+        [
+          "2026-12-24",
+          2500.0
         ]
       ],
-      "as_of": "2026-12-23",
-      "feed": "public-v2"
+      "as_of": "2026-12-24",
+      "feed": "public-v2",
+      "positions": [],
+      "stats": {
+        "closed_trades": 0,
+        "wins": 0,
+        "losses": 0,
+        "avg_win": null,
+        "avg_loss": null,
+        "realized": 0,
+        "unrealized": 0,
+        "best": null,
+        "worst": null,
+        "avg_hold_days": null
+      }
     }
   ]
 }
