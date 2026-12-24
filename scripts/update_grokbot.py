@@ -15,6 +15,9 @@ import urllib.parse
 import urllib.request
 from zoneinfo import ZoneInfo
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import trade_stats  # noqa: E402
+
 API = "https://api.public.com"
 NAME = "Grokbot"
 FEED = "public-v2"
@@ -54,6 +57,20 @@ def call(method, path, token=None, body=None, query=None):
         fail(f"Public API returned HTTP {e.code} at the {step} step")
     except Exception as e:  # network
         fail(f"Public API request failed ({type(e).__name__})")
+
+
+def history(acct_path, token, start, end):
+    query = {"start": start.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+             "end": end.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+             "pageSize": 100}
+    out = []
+    for _ in range(200):
+        page = call("GET", acct_path + "/history", token, query=query)
+        out += page.get("transactions", [])
+        if not page.get("nextToken"):
+            break
+        query["nextToken"] = page["nextToken"]
+    return out
 
 
 def main():
@@ -122,18 +139,10 @@ def main():
     else:
         since = entry.get("as_of") or today
         start = dt.datetime.fromisoformat(since).replace(hour=14, minute=15, tzinfo=TZ)
-        query = {"start": start.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                 "end": now.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                 "pageSize": 100}
         net_dep = 0.0
-        while True:
-            hist = call("GET", acct_path + "/history", token, query=query)
-            for t in hist.get("transactions", []):
-                if t.get("type") == "MONEY_MOVEMENT" and t.get("subType") in ("DEPOSIT", "WITHDRAWAL"):
-                    net_dep += float(t.get("netAmount") or 0)
-            if not hist.get("nextToken"):
-                break
-            query["nextToken"] = hist["nextToken"]
+        for t in history(acct_path, token, start, now):
+            if t.get("type") == "MONEY_MOVEMENT" and t.get("subType") in ("DEPOSIT", "WITHDRAWAL"):
+                net_dep += float(t.get("netAmount") or 0)
         net_dep = round(net_dep, 2)
 
         base = last_value + net_dep
@@ -147,13 +156,23 @@ def main():
         entry["history"] = [[d, round(v + net_dep, 2)] for d, v in entry.get("history", [])]
 
     hist = [h for h in entry.get("history", []) if h[0] != today]
-    if today[:4] != (hist[-1][0][:4] if hist else today[:4]):
-        # First close of a new year: restart the year.
-        entry["start_value"], entry["start_date"], hist = value, today, []
+    if hist and today[:4] != hist[-1][0][:4]:
+        # First close of a new year: the year starts from last year's final close (already shifted
+        # for any deposit above), so today's gain or loss counts toward the new year.
+        entry["start_value"], entry["start_date"], hist = round(hist[-1][1], 2), today, []
     entry["history"] = hist + [[today, value]]
     entry["account_value"] = value
     entry["as_of"] = today
     entry["feed"] = FEED
+
+    # Open positions and this year's closed round trips (history from Dec 1 of last year, so lots
+    # opened late last year still match up with their closing trades).
+    et_today = dt.date.fromisoformat(today)
+    hist_start = dt.datetime(et_today.year - 1, 12, 1, tzinfo=ET)
+    try:
+        trade_stats.apply(entry, pf, history(acct_path, token, hist_start, now), et_today)
+    except Exception as e:  # keep the value update even if the stats step trips on odd data
+        print(f"::warning::Positions/trade stats not updated ({type(e).__name__}); account value still published.")
     data["as_of"] = max(data.get("as_of") or today, today)
 
     with open(path, "w") as f:
