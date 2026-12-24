@@ -10,6 +10,7 @@ import datetime as dt
 import json
 import os
 import sys
+import time
 import urllib.parse
 import urllib.request
 from zoneinfo import ZoneInfo
@@ -18,11 +19,14 @@ API = "https://api.public.com"
 NAME = "Grokbot"
 FEED = "public-v2"
 TZ = ZoneInfo("America/Phoenix")
+ET = ZoneInfo("America/New_York")
 # NYSE full-day closures
 HOLIDAYS = {
     "2026-12-25", "2027-01-01", "2027-01-18", "2027-02-15", "2027-03-26", "2027-05-31",
     "2027-06-18", "2027-07-05", "2027-09-06", "2027-11-25", "2027-12-24",
 }
+# NYSE 1:00 PM ET early closes
+EARLY_CLOSE = {"2026-12-24", "2027-11-26"}
 MAX_MOVE = 0.20  # a bigger one-day move without a deposit or withdrawal is held for a human
 
 
@@ -44,7 +48,10 @@ def call(method, path, token=None, body=None, query=None):
         with urllib.request.urlopen(req, timeout=30) as r:
             return json.load(r)
     except urllib.error.HTTPError as e:
-        fail(f"Public API returned HTTP {e.code} for {path.split('/')[2] if path.count('/') > 2 else 'request'}")
+        step = ("API key exchange (check PUBLIC_API_SECRET)" if "access-tokens" in path
+                else "account list" if path.endswith("/trading/account")
+                else "portfolio" if path.endswith("/portfolio/v2") else "history")
+        fail(f"Public API returned HTTP {e.code} at the {step} step")
     except Exception as e:  # network
         fail(f"Public API request failed ({type(e).__name__})")
 
@@ -52,21 +59,46 @@ def call(method, path, token=None, body=None, query=None):
 def main():
     secret = os.environ.get("PUBLIC_API_SECRET", "").strip()
     account = os.environ.get("PUBLIC_ACCOUNT_ID", "").strip()
-    if not secret or not account:
-        fail("Missing PUBLIC_API_SECRET or PUBLIC_ACCOUNT_ID secret")
+    if not secret:
+        fail("Missing PUBLIC_API_SECRET secret")
 
-    now = dt.datetime.now(TZ)
-    today = now.date().isoformat()
-    if now.weekday() >= 5 or today in HOLIDAYS:
+    et = dt.datetime.now(ET)
+    today = et.date().isoformat()
+    if et.weekday() >= 5 or today in HOLIDAYS:
         print("Market closed today, nothing to do.")
         return
+    # Read one minute after the close. The job is scheduled a little early because GitHub often
+    # starts scheduled jobs late; wait here for up to 30 minutes, or skip a run that is far too early.
+    close = (13, 0) if today in EARLY_CLOSE else (16, 0)
+    target = et.replace(hour=close[0], minute=close[1] + 1, second=0, microsecond=0)
+    if et < target:
+        wait = (target - et).total_seconds()
+        if wait > 30 * 60:
+            print("Too early for today's close, skipping this run.")
+            return
+        print(f"Waiting {int(wait)}s for one minute after the close.")
+        time.sleep(wait)
+    now = dt.datetime.now(TZ)
 
     token = call("POST", "/userapiauthservice/personal/access-tokens",
                  body={"secret": secret, "validityInMinutes": 5}).get("accessToken")
     if not token:
         fail("No access token returned")
 
-    acct_path = "/userapigateway/trading/" + urllib.parse.quote(account, safe="")
+    # Match the saved account number against the accounts this key can see, ignoring "#",
+    # spaces and letter case. If the key sees exactly one brokerage account, use that one.
+    listed = call("GET", "/userapigateway/trading/account", token).get("accounts", [])
+    want = "".join(ch for ch in account if ch.isalnum()).upper()
+    match = [a for a in listed if str(a.get("accountId", "")).upper() == want]
+    if not match:
+        brokerage = [a for a in listed if a.get("accountType") == "BROKERAGE"]
+        if len(brokerage) == 1:
+            match = brokerage
+            print("::warning::PUBLIC_ACCOUNT_ID did not match; using the key's only brokerage account.")
+        else:
+            fail(f"PUBLIC_ACCOUNT_ID does not match any of the {len(listed)} accounts this API key can see "
+                 f"({len(brokerage)} brokerage). Re-enter it as shown in Public, letters and digits only.")
+    acct_path = "/userapigateway/trading/" + urllib.parse.quote(str(match[0]["accountId"]), safe="")
     pf = call("GET", acct_path + "/portfolio/v2", token)
     try:
         value = round(float(pf["totalAccountValue"]), 2)

@@ -3,7 +3,11 @@ name: Grokbot daily value
 # Runs only on a schedule or by hand. No pull_request trigger, so code from forks never runs with the secrets.
 on:
   schedule:
-    - cron: "40 21 * * 1-5"   # 2:40 PM Phoenix (UTC-7, no DST), after the 2:15 PM update of Cody's account
+    # Aim: 4:01 PM Eastern. GitHub cron is UTC and often starts late, so start ~20 min early and the
+    # script waits until 4:01 PM ET. One line covers winter (EST), the other summer (EDT); the
+    # off-season one is either skipped as too early or harmlessly rewrites the same close.
+    - cron: "40 20 * * 1-5"
+    - cron: "40 19 * * 1-5"
   workflow_dispatch:
 
 permissions:
@@ -16,7 +20,7 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -30,14 +34,21 @@ jobs:
           PUBLIC_ACCOUNT_ID: ${{ secrets.PUBLIC_ACCOUNT_ID }}
         run: python3 scripts/update_grokbot.py
       - name: Commit and push
+        env:
+          PUBLIC_API_SECRET: ${{ secrets.PUBLIC_API_SECRET }}
+          PUBLIC_ACCOUNT_ID: ${{ secrets.PUBLIC_ACCOUNT_ID }}
         run: |
-          if git diff --quiet ytd.json; then echo "No change"; exit 0; fi
           git config user.name "grokbot-updater"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add ytd.json
-          git commit -m "Update Grokbot value for $(TZ=America/Phoenix date +%F)"
-          for i in 1 2 3; do
-            git pull --rebase -q origin main && git push -q origin HEAD:main && exit 0
-            sleep 10
+          for i in 1 2 3 4 5; do
+            if git diff --quiet ytd.json; then echo "No change"; exit 0; fi
+            git add ytd.json
+            git commit -q -m "Update Grokbot value for $(TZ=America/New_York date +%F)"
+            if git push -q origin HEAD:main; then exit 0; fi
+            # Someone else (the update of Cody's account) pushed first: start from their version
+            # and apply only the Grokbot entry again, so neither update is lost.
+            sleep $((i * 10))
+            git fetch -q origin main && git reset -q --hard origin/main
+            python3 scripts/update_grokbot.py
           done
           echo "::error::Could not push ytd.json"; exit 1
