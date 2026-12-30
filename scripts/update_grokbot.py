@@ -160,6 +160,12 @@ def main():
         # First close of a new year: the year starts from last year's final close (already shifted
         # for any deposit above), so today's gain or loss counts toward the new year.
         entry["start_value"], entry["start_date"], hist = round(hist[-1][1], 2), today, []
+        entry["flows"] = []
+    if net_dep and not first_run:
+        # Dated deposits (+) and withdrawals (-) this year, so the 2027 page can leave them out of the return.
+        flows = {d: float(v) for d, v in entry.get("flows") or []}
+        flows[today] = round(flows.get(today, 0.0) + net_dep, 2)
+        entry["flows"] = sorted([d, v] for d, v in flows.items())
     entry["history"] = hist + [[today, value]]
     entry["account_value"] = value
     entry["as_of"] = today
