@@ -139,11 +139,33 @@ def main():
     else:
         since = entry.get("as_of") or today
         start = dt.datetime.fromisoformat(since).replace(hour=14, minute=15, tzinfo=TZ)
+        txs = history(acct_path, token, start, now)
+        # A deposit can show in the balance a day or more before Public lists it in the history.
+        # "pending" holds [date, amount] for money counted from the balance but not yet listed,
+        # so it isn't counted a second time once it shows up. (Dates and amounts only, no IDs.)
+        pend = [[d, float(v)] for d, v in entry.get("pending") or []
+                if (dt.date.fromisoformat(today) - dt.date.fromisoformat(d)).days <= 14]
         net_dep = 0.0
-        for t in history(acct_path, token, start, now):
+        for t in txs:
             if t.get("type") == "MONEY_MOVEMENT" and t.get("subType") in ("DEPOSIT", "WITHDRAWAL"):
-                net_dep += float(t.get("netAmount") or 0)
+                amt = round(float(t.get("netAmount") or 0), 2)
+                seen = next((q for q in pend if abs(q[1] - amt) < 0.005), None)
+                if seen:
+                    pend.remove(seen)
+                else:
+                    net_dep += amt
+        # All cash with no trades since the last run: any change in value is money moved in or out.
+        traded = any(t.get("type") == "TRADE" for t in txs)
+        if not traded and not pf.get("positions") and not entry.get("positions"):
+            gap = round(value - (last_value + net_dep), 2)
+            if abs(gap) >= 1.0:
+                net_dep += gap
+                pend.append([today, gap])
         net_dep = round(net_dep, 2)
+        if pend:
+            entry["pending"] = pend
+        else:
+            entry.pop("pending", None)
 
         base = last_value + net_dep
         if base > 0 and abs(value - base) / base > MAX_MOVE:
